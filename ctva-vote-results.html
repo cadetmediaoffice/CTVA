@@ -213,10 +213,10 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
 
   <!-- ═════════ CHECK MY RESULT ═════════ -->
   <div class="card">
-    <h2>Check My Result</h2>
-    <p>Enter the reference code you received when registering (e.g. <code>CTVA-2026-AR-400087</code>).</p>
+    <h2>Check My Votes</h2>
+    <p>Type the nominee's <b>full name</b>, <b>voting code</b> (e.g. <code>CTPA12</code>) or reference code (e.g. <code>CTVA-2026-AR-400087</code>) to see their votes.</p>
     <div class="lookup-box">
-      <input type="text" id="refInput" placeholder="CTVA-2026-XXX-000000">
+      <input type="text" id="refInput" placeholder="Name, voting code or reference code" autocomplete="off">
       <button id="lookupBtn">Check</button>
     </div>
     <div class="lookup-err" id="lookupErr"></div>
@@ -420,7 +420,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
     if (!resultsVisible) {
       // Vote counts are switched off by the organisers: show a friendly note instead of numbers.
       const when = resultsMode === 'weekend' ? 'Vote counts are shown on <b>weekends only</b> (Saturday and Sunday). Please check back then.' : 'Vote counts are hidden for now and will be shown again later.';
-      hn.innerHTML = '<div style="font-size:20px;font-weight:800;color:#00264d;">🔒 Vote counts are hidden</div><p style="margin:8px 0 0;color:#444;line-height:1.6;">' + when + '<br>Voting is still open. Keep voting for your favourite nominee: dial <b>*920*5#</b>.</p>';
+      hn.innerHTML = '<div style="font-size:20px;font-weight:800;color:#00264d;">🔒 Vote counts are hidden</div><p style="margin:8px 0 0;color:#444;line-height:1.6;">' + when + '<br>Voting is still open. Keep voting for your favourite nominee: dial <b>*920*5#</b>.<br><b>Want to see one nominee\'s votes?</b> Use <a href="#lookupBtn" style="color:#0b3a8f;font-weight:700;">Check My Votes</a> below and type their name or voting code.</p>';
       hn.style.display = 'block'; card.style.display = 'none';
       document.getElementById('leadersBox').innerHTML = '';
       leaderBanner.className = 'vr-leader none';
@@ -587,7 +587,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
       const data = await res.json();
       if (data.status !== 'ok') {
         lookupErr.style.display = 'block';
-        lookupErr.textContent = data.message || 'Could not find that reference.';
+        lookupErr.textContent = data.message || 'Could not find that nominee.';
         return;
       }
       renderLookup(data);
@@ -627,9 +627,9 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
       msg.textContent = '';
       stats.style.display = 'flex';
       if (data.resultsHidden) {
-        document.getElementById('lrVotes').textContent = '—';
+        document.getElementById('lrVotes').textContent = (data.votes || 0).toLocaleString();
         document.getElementById('lrRank').textContent = '—';
-        msg.textContent = 'Vote counts are hidden for now. They will be shown again later' + (data.resultsMode === 'weekend' ? ' (weekends only).' : '.');
+        msg.textContent = 'Position and other nominees\' votes are hidden for now. They will be shown again later' + (data.resultsMode === 'weekend' ? ' (weekends only).' : '.');
       } else {
       document.getElementById('lrVotes').textContent = (data.votes || 0).toLocaleString();
       document.getElementById('lrRank').textContent = data.rank ? (data.rank + ' of ' + data.totalInCategory) : '—';
