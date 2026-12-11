@@ -237,6 +237,16 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
         <div class="lr-stat"><div class="num" id="lrRank">—</div><div class="lbl">Rank in Category</div></div>
         <div class="lr-stat"><div class="num" id="lrJudge">—</div><div class="lbl">Judge Score</div></div>
       </div>
+      <div id="lrCardBox" style="display:none;margin-top:20px;text-align:center;border-top:1px solid rgba(255,255,255,.15);padding-top:18px;">
+        <div style="font:700 13px 'Barlow Condensed',sans-serif;letter-spacing:2px;text-transform:uppercase;opacity:.75;margin-bottom:10px;">Your share card — post it to your WhatsApp status and groups</div>
+        <canvas id="lrCardCv" width="1080" height="1350" style="width:100%;max-width:380px;height:auto;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);"></canvas>
+        <div id="lrCardMsg" style="font-size:13px;opacity:.7;margin-top:8px;"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" id="lrCardShare" style="display:none;border:none;border-radius:8px;padding:11px 18px;font-weight:800;cursor:pointer;background:linear-gradient(45deg,#FFD700,#e6a800);color:#0f3460;">📤 Share card</button>
+          <button type="button" id="lrCardDl" style="border:none;border-radius:8px;padding:11px 18px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;">⬇ Download</button>
+          <button type="button" id="lrCardWa" style="border:none;border-radius:8px;padding:11px 18px;font-weight:800;cursor:pointer;background:#25D366;color:#073b1a;">💬 WhatsApp message</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -569,7 +579,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
   async function doLookup(){
     const ref = refInput.value.trim();
     lookupErr.style.display = 'none';
-    lookupResult.classList.remove('show');
+    lookupResult.classList.remove('show'); cardToken++; document.getElementById('lrCardBox').style.display = 'none';
     if (!ref) return;
     if (API_URL.includes('PASTE_YOUR')) {
       lookupErr.style.display = 'block';
@@ -640,7 +650,96 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
       stats.style.display = 'none';
       msg.textContent = 'This registration is not on the ballot.';
     }
+    buildMyCard(data).catch(() => {});
   }
+
+  // ---------- Share card (drawn in the browser from the live vote counts) ----------
+  let cardToken = 0, cardFile = 'CTVA-card.png', cardCaption = '';
+  function cdRound(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function cdGrad(c, x0, y0, x1, y1, stops){ const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s)); return g; }
+  function cdFit(c, text, maxW, size, weight, min){ let s = size; c.font = weight + ' ' + s + 'px Arial, Helvetica, sans-serif'; while (c.measureText(text).width > maxW && s > min) { s--; c.font = weight + ' ' + s + 'px Arial, Helvetica, sans-serif'; } return s; }
+  function cdStar(c, cx, cy, r, fill){ c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.42 : r; c.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); } c.closePath(); c.fillStyle = fill; c.fill(); }
+  function cdWrap(c, text, maxW){ const lines = []; let cur = ''; String(text).split(/\s+/).forEach(w => { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }); if (cur) lines.push(cur); return lines; }
+  function cdOrd(n){ const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function cdVotes(n){ return n.toLocaleString('en-US') + (n === 1 ? ' vote' : ' votes'); }
+  function cdImg(src){ return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+
+  // First-person message (the nominee shares this with supporters). Only real numbers are used.
+  function cdMessage(list, idx, myVotes, category){
+    if (idx < 0) return { head: 'VOTE FOR ME', body: "I'm a nominee for " + category + ' in the Cadet TV Personality Awards 2026. Every vote counts, so please vote for me.', basic: true, v: myVotes };
+    const r = idx + 1, total = list.length, above = idx > 0 ? list[idx - 1] : null, gap = above ? (above.votes || 0) - myVotes : 0;
+    const third = list[2], podGap = (r > 3 && third) ? (third.votes || 0) - myVotes : 0, second = list[1], lead = (r === 1 && second) ? myVotes - (second.votes || 0) : 0;
+    const need = Math.max(0, BAR_TARGET - myVotes); let head, body;
+    if (r === 1) { head = "I'M LEADING — HELP ME STAY HERE"; body = lead > 0 ? "I'm " + cdVotes(lead) + ' ahead of 2nd place. Your vote keeps me on top.' : "I'm level with 2nd place. Your vote puts me clear."; }
+    else if (r <= 3) { head = 'HELP ME REACH #1'; body = gap === 0 ? "I'm level with " + cdOrd(r - 1) + ' place. One more vote puts me ahead.' : "I'm only " + cdVotes(gap) + ' from ' + cdOrd(r - 1) + ' place. Your vote can move me up.'; }
+    else if (podGap > 0 && podGap <= 60) { head = 'HELP ME REACH THE TOP 3'; body = r === 4 ? "I'm only " + cdVotes(podGap) + ' from the top 3. Your vote can take me there.' : "I'm only " + cdVotes(podGap) + ' from the top 3, and just ' + cdVotes(gap) + ' from ' + cdOrd(r - 1) + ' place.'; }
+    else { head = 'HELP ME CLIMB'; body = gap === 0 ? "I'm level with " + cdOrd(r - 1) + ' place. One more vote moves me up.' : "I'm " + cdVotes(gap) + ' from ' + cdOrd(r - 1) + ' place. Every vote moves me up.'; }
+    if (r > 1 && need > 0) body += ' ' + cdVotes(need) + ' more for full public-vote marks.';
+    return { head, body, r, total, v: myVotes, gap, lead, aboveVotes: above ? (above.votes || 0) : 0, secondVotes: second ? (second.votes || 0) : 0 };
+  }
+  function cdDraw(cv, d, m, photo){
+    const W = 1080, H = 1350, c = cv.getContext('2d'), F = 'Arial, Helvetica, sans-serif';
+    c.clearRect(0, 0, W, H); c.shadowColor = 'transparent'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillStyle = cdGrad(c, 0, 0, 0, H, ['#0e2a66', '#0a1b44', '#050b1f']); c.fillRect(0, 0, W, H);
+    const rg = c.createRadialGradient(W / 2, 430, 40, W / 2, 430, 560); rg.addColorStop(0, 'rgba(255,200,80,0.20)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = rg; c.fillRect(0, 0, W, 900);
+    cdRound(c, 24, 24, W - 48, H - 48, 40); c.lineWidth = 8; c.strokeStyle = cdGrad(c, 0, 0, 0, H, ['#ffe9a0', '#d9a21c', '#ffe9a0']); c.stroke();
+    cdStar(c, W / 2, 74, 30, cdGrad(c, 0, 44, 0, 104, ['#fff0b0', '#e0a820']));
+    c.fillStyle = cdGrad(c, 0, 120, 0, 215, ['#ffe9a0', '#d9a21c']); cdFit(c, 'CADET TV', 800, 100, '900', 50); c.fillText('CADET TV', W / 2, 212);
+    c.fillStyle = '#e8ecf6'; cdFit(c, 'PERSONALITY AWARDS 2026', 820, 40, 'bold', 24); c.fillText('PERSONALITY AWARDS 2026', W / 2, 262);
+    const cx = W / 2, cy = 450, R = 150;
+    c.save(); c.shadowColor = 'rgba(255,200,60,0.55)'; c.shadowBlur = 40; c.beginPath(); c.arc(cx, cy, R + 12, 0, Math.PI * 2); c.fillStyle = '#d9a21c'; c.fill(); c.restore();
+    c.save(); c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.clip();
+    if (photo) { const s = Math.max(2 * R / photo.width, 2 * R / photo.height), dw = photo.width * s, dh = photo.height * s; c.drawImage(photo, cx - dw / 2, cy - R - (dh - 2 * R) * 0.12, dw, dh); }
+    else { c.fillStyle = '#16337a'; c.fillRect(cx - R, cy - R, 2 * R, 2 * R); c.fillStyle = '#ffe9a0'; c.font = '900 160px ' + F; c.textBaseline = 'middle'; c.fillText((d.name || '?').charAt(0).toUpperCase(), cx, cy + 6); c.textBaseline = 'alphabetic'; }
+    c.restore();
+    if (!m.basic) { const bx = cx + 120, by = cy + 120; c.beginPath(); c.arc(bx, by, 60, 0, Math.PI * 2); c.fillStyle = cdGrad(c, 0, by - 60, 0, by + 60, ['#ffe9a0', '#d9a21c']); c.fill(); c.lineWidth = 6; c.strokeStyle = '#0a1b44'; c.stroke(); c.fillStyle = '#1b1405'; c.textBaseline = 'middle'; cdFit(c, '#' + m.r, 96, 48, '900', 26); c.fillText('#' + m.r, bx, by + 2); c.textBaseline = 'alphabetic'; }
+    c.fillStyle = '#ffffff'; cdFit(c, d.name, 900, 54, '900', 30); c.fillText(d.name, W / 2, 676);
+    c.fillStyle = '#c7d0e6'; cdFit(c, d.category, 900, 28, '600', 16); c.fillText(d.category, W / 2, 716);
+    const sub = (d.naloCode ? d.naloCode + '  ·  ' : '') + cdVotes(m.v) + (m.basic ? '' : '  ·  ' + cdOrd(m.r) + ' of ' + m.total + ' by votes');
+    c.fillStyle = '#f2c14a'; cdFit(c, sub, 900, 30, 'bold', 18); c.fillText(sub, W / 2, 760);
+    c.fillStyle = cdGrad(c, 0, 790, 0, 850, ['#ffe9a0', '#d9a21c']); cdFit(c, m.head, 920, 58, '900', 28); c.fillText(m.head, W / 2, 842);
+    c.fillStyle = '#e8ecf6'; c.font = '600 30px ' + F; cdWrap(c, m.body, 860).slice(0, 5).forEach((ln, k) => c.fillText(ln, W / 2, 892 + k * 41));
+    if (!m.basic) {
+      const by2 = 1030, bw = 820, bx2 = (W - bw) / 2, bh = 38, topV = m.r === 1 ? m.secondVotes : m.aboveVotes, maxV = Math.max(m.v, topV, 1);
+      cdRound(c, bx2, by2, bw, bh, 19); c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+      cdRound(c, bx2, by2, Math.max(bh, bw * (m.v / maxV)), bh, 19); c.fillStyle = cdGrad(c, bx2, 0, bx2 + bw, 0, ['#e6a800', '#ffe9a0']); c.fill();
+      c.font = 'bold 24px ' + F; c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.fillText('ME  ' + m.v.toLocaleString('en-US'), bx2, by2 - 14);
+      c.textAlign = 'right'; c.fillStyle = '#f2c14a';
+      c.fillText(m.r === 1 ? (m.lead > 0 ? 'LEAD +' + m.lead.toLocaleString('en-US') + ' OVER 2ND' : '') : (m.gap > 0 ? '+' + m.gap.toLocaleString('en-US') + ' TO REACH ' : 'LEVEL WITH ') + '#' + (m.r - 1) + '  (' + m.aboveVotes.toLocaleString('en-US') + ')', bx2 + bw, by2 - 14);
+      c.textAlign = 'center';
+    }
+    const cy2 = 1110; cdRound(c, 56, cy2, W - 112, 150, 22); c.fillStyle = 'rgba(8,20,52,0.95)'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#d9a21c'; c.stroke();
+    c.fillStyle = '#ffffff'; cdFit(c, 'VOTE: DIAL *920*5#', W - 170, 42, '900', 22); c.fillText('VOTE: DIAL *920*5#', W / 2, cy2 + 52);
+    const cl = d.naloCode ? 'THEN ENTER MY CODE  ' + d.naloCode : 'AND ENTER MY VOTING CODE'; c.fillStyle = '#f2c14a'; cdFit(c, cl, W - 170, 38, '900', 20); c.fillText(cl, W / 2, cy2 + 96);
+    c.fillStyle = '#dfe6f3'; cdFit(c, 'VOTING ENDS 31 DECEMBER 2026', W - 170, 24, '800', 14); c.fillText('VOTING ENDS 31 DECEMBER 2026', W / 2, cy2 + 132);
+    c.fillStyle = 'rgba(255,255,255,0.55)'; c.font = '600 20px ' + F; c.fillText('Votes as of ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), W / 2, 1310);
+  }
+  async function buildMyCard(d){
+    const box = document.getElementById('lrCardBox'), tok = ++cardToken;
+    box.style.display = 'none';
+    if (!d || d.regStatus !== 'approved' || !d.naloCode) return;
+    let list = [], idx = -1;
+    if (!(d.resultsHidden || !resultsVisible)) {
+      list = allNominees.filter(n => n.category === d.category).sort(byVotesDesc);
+      idx = list.findIndex(n => n.naloCode === d.naloCode);
+    }
+    const m = cdMessage(list, idx, d.votes || 0, d.category);
+    const pid = photoId(d.photoUrl); let photo = null;
+    if (pid) { const url = await backendPhoto(pid); if (url) photo = await cdImg(url); }
+    if (tok !== cardToken) return;
+    const cv = document.getElementById('lrCardCv'); cdDraw(cv, d, m, photo);
+    cardFile = 'CTVA-' + d.naloCode + '-' + String(d.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
+    const pos = m.basic ? '' : " I'm " + cdOrd(m.r) + ' of ' + m.total + ' in my category with ' + cdVotes(m.v) + '.';
+    cardCaption = '🌟 *Cadet TV Personality Awards 2026*\nI am a nominee for *' + d.category + '*.' + pos + '\n\n' + m.body + '\n\n🗳️ Dial *920*5# and enter my code *' + d.naloCode + '*.\n⏳ Voting ends 31 December 2026.\n' + location.href.split('#')[0];
+    document.getElementById('lrCardMsg').textContent = m.basic ? 'Positions are hidden for now, so this card shows your votes only.' : 'Made from the live vote counts. Come back to refresh it after new votes.';
+    box.style.display = 'block';
+  }
+  function cardBlob(){ return new Promise(res => document.getElementById('lrCardCv').toBlob(res, 'image/png')); }
+  document.getElementById('lrCardDl').addEventListener('click', async () => { const b = await cardBlob(); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = cardFile; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+  document.getElementById('lrCardWa').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(cardCaption), '_blank'));
+  const shBtn = document.getElementById('lrCardShare');
+  if (navigator.share && navigator.canShare) shBtn.style.display = 'inline-block';
+  shBtn.addEventListener('click', async () => { try { const b = await cardBlob(), f = new File([b], cardFile, { type: 'image/png' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: cardCaption, title: 'Cadet TV Personality Awards 2026' }); } catch (e) {} });
 
   lookupBtn.addEventListener('click', doLookup);
   refInput.addEventListener('keydown', e => { if (e.key === 'Enter') doLookup(); });
