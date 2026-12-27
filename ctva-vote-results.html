@@ -208,7 +208,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
       <p style="font-size:12.5px;color:#555;margin:10px 4px 2px;line-height:1.5;">
         <b>How the final score works:</b> 50% Judges' score (marked out of 70, scaled to 100) + 50% Public vote. The public score is votes out of 200 (200 votes = full marks); once a nominee passes 200, everyone in that category is scored against the category leader. Combined scores are <b>provisional</b> until voting closes on 31 December 2026.
       </p>
-    </div>
+     <b>Overall ranking:</b> category winners only, 50% judges’ score + 50% votes compared with the highest-voted category winner. A tie goes to the higher judges’ score, then to the judges’ decision. Judges’ Choice is selected separately by the judging panel.</div>
   </div>
 
   <!-- ═════════ CHECK MY RESULT ═════════ -->
@@ -401,6 +401,34 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
     </tr>`;
   }
 
+  // Overall Best + runners-up: category winners only. 50% judges + 50% votes against the highest-voted category winner.
+  function overallHtml(){
+    const names = [...new Set(allNominees.map(n => n.category))];
+    const winners = names.map(c => rankList(allNominees.filter(n => n.category === c))[0])
+      .filter(n => n && n._comb != null && (n.votes || 0) > 0);
+    if (!winners.length) return '';
+    const best = Math.max(...winners.map(n => n.votes));
+    winners.forEach(n => { n._overall = JUDGE_W * Math.min(100, n.judgeScore / JUDGE_MAX * 100) + PUBLIC_W * (n.votes / best * 100); });
+    const order = (a, b) => (Math.abs(b._overall - a._overall) > 1e-9 ? b._overall - a._overall : b.judgeScore - a.judgeScore);
+    winners.sort(order);
+    const titles = ['Overall Best', 'First Runner-up', 'Second Runner-up'];
+    let place = 0;
+    const cards = winners.map((n, i) => {
+      if (i === 0 || order(winners[i - 1], n) !== 0) place = i;
+      if (place > 2) return '';
+      const tie = winners.some(m => m !== n && order(m, n) === 0);
+      return `<div class="ld-card">${photoHtml(n)}<div>
+        <div class="ld-cat">${titles[place]}${tie ? ' (tie, judges decide)' : ''}</div>
+        <div class="ld-name">${esc(n.name)}</div>
+        <div class="ld-sch">${esc(n.category)} · ${esc(n.school || '')}</div>
+        <div class="ld-sc">Overall <b>${n._overall.toFixed(2)}</b> · Judges ${esc(n.judgeScore)}/70 · ${n.votes.toLocaleString()} votes</div>
+      </div></div>`;
+    }).join('');
+    const waiting = allNominees.filter(n => !(Number(n.judgeScore) > 0)).length;
+    return '<div class="ld-h">🌟 Overall Ranking <span style="font-weight:400;font-size:13px;opacity:.85">(provisional' +
+      (waiting ? ', ' + waiting + ' nominees still awaiting judges’ scores' : '') + ')</span></div><div class="ld-grid" style="margin-bottom:20px;">' + cards + '</div>';
+  }
+
   // Leading nominee per category = highest combined score (judges + public votes).
   function renderLeaders(){
     const box = document.getElementById('leadersBox');
@@ -420,9 +448,9 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
         <div class="ld-sc">Combined <b>${top._comb.toFixed(1)}</b> · Judges ${esc(top.judgeScore)}/70 · ${(top.votes || 0).toLocaleString()} votes</div>
       </div></div>`);
     });
-    box.innerHTML = cards.length
+    box.innerHTML = (cat === ALL ? overallHtml() : '') + (cards.length
       ? '<div class="ld-h">🏆 Current Leaders <span style="font-weight:400;font-size:13px;opacity:.85">(judges + public votes, provisional)</span></div><div class="ld-grid">' + cards.join('') + '</div>'
-      : '';
+      : '');
   }
 
   function renderTable(){
