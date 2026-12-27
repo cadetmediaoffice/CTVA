@@ -12,8 +12,8 @@
     function tick() {
       var ms = END - Date.now();
       if (ms <= 0) { b.remove(); return; }
-      var days = Math.ceil(ms / 86400000);
-      var head = days > 1 ? 'ONLY ' + days + ' DAYS LEFT TO VOTE!' : 'LAST DAY TO VOTE!';
+      var days = Math.floor(END / 86400000) - Math.floor(Date.now() / 86400000); // days after today (Ghana = GMT)
+      var head = days > 1 ? 'ONLY ' + days + ' DAYS LEFT TO VOTE!' : days === 1 ? 'VOTING ENDS TOMORROW!' : 'LAST DAY TO VOTE!';
       b.innerHTML = '<div class="vb-blink" style="color:#FFD700;font-weight:900;font-size:clamp(20px,6vw,34px)">\uD83C\uDF89 ' + head + ' \uD83C\uDF89</div>' +
         '<div style="margin:6px 0 10px">Your vote can make your star a champion. GHS 5 per vote.</div>' +
         '<a class="vb-pulse" href="tel:*920*5%23" style="display:inline-block;background:#FFD700;color:#06173a;font-weight:900;font-size:22px;padding:10px 26px;border-radius:30px;text-decoration:none">DIAL *920*5#</a>' +
