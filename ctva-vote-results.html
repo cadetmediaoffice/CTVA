@@ -156,6 +156,25 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
 .ft-links a{font-size:13px;}
 .ft-brand{font-weight:700;color:#FFD700;letter-spacing:.3px;}
 .ft-sub{opacity:.7;margin-top:6px;font-size:12.5px;}
+
+/* Overall winners podium */
+.stage{position:relative;overflow:hidden;border-radius:18px;padding:24px 12px 16px;margin-bottom:24px;text-align:center;color:#fff;border:2px solid #FFD700;background:radial-gradient(circle at 50% 0,#2456b8 0,#0b2a63 45%,#06173a 100%);}
+.stage h2{margin:0;color:#FFD700;font-size:clamp(22px,6vw,32px);}
+.stage>p{margin:4px 0 30px;font-size:13px;opacity:.85;}
+.podium{display:flex;flex-direction:column;align-items:center;gap:30px;}
+.pd{--m:#FFD700;position:relative;width:100%;max-width:270px;padding:26px 12px 14px;border-radius:16px;background:#fff;color:#00264d;border:3px solid var(--m);box-shadow:0 0 24px -6px var(--m);}
+.pd.p2{--m:#b9c4d4;} .pd.p3{--m:#cd7f32;}
+.pd-medal{position:absolute;top:-24px;left:0;right:0;font-size:36px;line-height:1;}
+.pd-photo .vr-photo{width:112px;height:112px;margin:0 auto 10px;border-radius:50%;object-fit:cover;border:5px solid var(--m);}
+.p1 .pd-photo .vr-photo{width:142px;height:142px;}
+.pd-title{display:inline-block;padding:4px 14px;border-radius:20px;background:var(--m);font-weight:800;font-size:14px;}
+.pd-name{font-size:19px;font-weight:800;margin-top:8px;line-height:1.2;}
+.pd-sub{font-size:12.5px;color:#444;margin-top:4px;}
+.pd-score{font-size:34px;font-weight:900;margin-top:6px;}
+.confetti i{position:absolute;top:-14px;width:7px;height:12px;opacity:0;pointer-events:none;animation:fall 3.5s ease-in 2;}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0);}100%{opacity:0;transform:translateY(560px) rotate(540deg);}}
+@media(min-width:700px){.podium{flex-direction:row;justify-content:center;align-items:flex-end;gap:14px;}.pd{flex:1;}.p1{order:2;padding-bottom:42px;}.p2{order:1;}.p3{order:3;}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none;}}
 </style>
 <meta name="description" content="Cadet TV Personality Awards 2026 by Cadet Media Ghana: discovering and celebrating young broadcasting talent in Ghana's schools.">
 <meta name="theme-color" content="#0f3460">
@@ -417,16 +436,23 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
       if (i === 0 || order(winners[i - 1], n) !== 0) place = i;
       if (place > 2) return '';
       const tie = winners.some(m => m !== n && order(m, n) === 0);
-      return `<div class="ld-card">${photoHtml(n)}<div>
-        <div class="ld-cat">${titles[place]}${tie ? ' (tie, judges decide)' : ''}</div>
-        <div class="ld-name">${esc(n.name)}</div>
-        <div class="ld-sch">${esc(n.category)} · ${esc(n.school || '')}</div>
-        <div class="ld-sc">Overall <b>${n._overall.toFixed(2)}</b> · Judges ${esc(n.judgeScore)}/70 · ${n.votes.toLocaleString()} votes</div>
-      </div></div>`;
+      return `<div class="pd p${place + 1}">
+        <div class="pd-medal" aria-hidden="true">${['👑', '🥈', '🥉'][place]}</div>
+        <div class="pd-photo">${photoHtml(n)}</div>
+        <div class="pd-title">${titles[place]}${tie ? ' (tie, judges decide)' : ''}</div>
+        <div class="pd-name">${esc(n.name)}</div>
+        <div class="pd-sub">${esc(n.category)}<br>${esc(n.school || '')}</div>
+        <div class="pd-score">${n._overall.toFixed(2)}</div>
+        <div class="pd-sub">Judges ${esc(n.judgeScore)}/70<br>${n.votes.toLocaleString()} votes</div>
+      </div>`;
     }).join('');
     const waiting = allNominees.filter(n => !(Number(n.judgeScore) > 0)).length;
-    return '<div class="ld-h">🌟 Overall Ranking <span style="font-weight:400;font-size:13px;opacity:.85">(provisional' +
-      (waiting ? ', ' + waiting + ' nominees still awaiting judges’ scores' : '') + ')</span></div><div class="ld-grid" style="margin-bottom:20px;">' + cards + '</div>';
+    const colours = ['#FFD700', '#fff', '#ff5c8a', '#3ddc97', '#59b7ff'];
+    const confetti = Array.from({length: 36}, (_, i) => `<i style="left:${(i * 2.8).toFixed(1)}%;background:${colours[i % 5]};animation-delay:${(i * 7 % 20) / 10}s"></i>`).join('');
+    return `<section class="stage"><div class="confetti" aria-hidden="true">${confetti}</div>
+      <h2>🎉 Overall Champions 🎉</h2>
+      <p>Provisional${waiting ? '. ' + waiting + ' nominees still awaiting judges’ scores' : ' until voting closes'}</p>
+      <div class="podium">${cards}</div></section>`;
   }
 
   // Leading nominee per category = highest combined score (judges + public votes).
@@ -445,11 +471,11 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
         <div class="ld-cat">${esc(c)}</div>
         <div class="ld-name">${esc(top.name)}</div>
         <div class="ld-sch">${esc(top.school || '')}</div>
-        <div class="ld-sc">Combined <b>${top._comb.toFixed(1)}</b> · Judges ${esc(top.judgeScore)}/70 · ${(top.votes || 0).toLocaleString()} votes</div>
+        <div class="ld-sc">Category score <b>${top._comb.toFixed(1)}</b> · Judges ${esc(top.judgeScore)}/70 · ${(top.votes || 0).toLocaleString()} votes</div>
       </div></div>`);
     });
     box.innerHTML = (cat === ALL ? overallHtml() : '') + (cards.length
-      ? '<div class="ld-h">🏆 Current Leaders <span style="font-weight:400;font-size:13px;opacity:.85">(judges + public votes, provisional)</span></div><div class="ld-grid">' + cards.join('') + '</div>'
+      ? '<div class="ld-h">🏆 Category Leaders <span style="font-weight:400;font-size:13px;opacity:.85">(listed by category, not an overall ranking; provisional)</span></div><div class="ld-grid">' + cards.join('') + '</div>'
       : '');
   }
 
