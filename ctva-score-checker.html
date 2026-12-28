@@ -55,7 +55,7 @@ td button{padding:2px 9px}
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<header><h1>CTVA Score Checker</h1><p>Enter your numbers and follow each step of the working.</p><div class="visitors" id="visitors" hidden><span><b id="vOnline"></b>Online now</span><span><b id="vToday"></b>Visitors today</span><span><b id="vTotal"></b>All visitors</span></div></header>
+<header><h1>CTVA Score Checker</h1><p>Enter your numbers and follow each step of the working.</p><div class="visitors" id="visitors"><span><b id="vOnline">–</b>Online now</span><span><b id="vToday">–</b>Visitors today</span><span><b id="vTotal">–</b>All visitors</span></div><p class="note" id="vStatus">Loading visitor counts…</p></header>
 <main>
 <div class="tabs">
 <button type="button" id="tabCat">Best in Category</button>
@@ -227,9 +227,9 @@ const d=await (await fetch(`${API}?action=checker&sid=${sid}&new=${isNew?1:0}&da
 if(d.status==='ok'&&d.online!==undefined){
 set('ctvaChkSeen','1');set('ctvaChkDay',day);
 for(const[id,v]of[['vOnline',d.online],['vToday',d.today],['vTotal',d.total]])document.getElementById(id).textContent=v;
-document.getElementById('visitors').hidden=false;
-}
-}catch(e){}
+document.getElementById('vStatus').textContent='';
+}else{document.getElementById('vStatus').textContent='Counter error: '+(d.message||'the script sent no counts');}
+}catch(e){document.getElementById('vStatus').textContent='Counter error: could not reach the script';}
 busy=false;
 }
 ping();setInterval(ping,30000);document.addEventListener('visibilitychange',ping);
