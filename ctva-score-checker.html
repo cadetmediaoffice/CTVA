@@ -223,7 +223,7 @@ async function ping(){
 if(document.hidden||busy)return;busy=true;
 const day=new Date().toISOString().slice(0,10),isNew=!get('ctvaChkSeen'),newDay=get('ctvaChkDay')!==day;
 try{
-const d=await (await fetch(`${API}?action=checker&sid=${sid}&new=${isNew?1:0}&day=${newDay?1:0}`)).json();
+const d=await (await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'checker',secret:'ctva2026-secure-x7k9m',sid,new:isNew?'1':'0',day:newDay?'1':'0'})})).json();
 if(d.status==='ok'&&d.online!==undefined){
 set('ctvaChkSeen','1');set('ctvaChkDay',day);
 for(const[id,v]of[['vOnline',d.online],['vToday',d.today],['vTotal',d.total]])document.getElementById(id).textContent=v;
