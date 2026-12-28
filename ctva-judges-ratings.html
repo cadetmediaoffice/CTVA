@@ -100,6 +100,28 @@ footer a{color:#9fd8ff;text-decoration:none;}
 .ft-links a{font-size:13px;}
 .ft-brand{font-weight:700;color:#FFD700;letter-spacing:.3px;}
 .ft-sub{opacity:.7;margin-top:6px;font-size:12.5px;}
+
+.note{text-align:center;font-size:13.5px;opacity:.8;margin:0 0 18px;}
+.grand{text-align:center;font-size:16px;margin-bottom:14px;}
+.grand b{color:#FFD700;font-size:24px;}
+.podium{list-style:none;margin-bottom:34px;}
+.podium li{display:flex;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid rgba(255,215,0,.3);border-radius:12px;margin-bottom:8px;}
+.podium li:first-child{background:rgba(255,215,0,.14);border-color:#FFD700;}
+.podium b{color:#FFD700;}
+.podium small{display:block;opacity:.7;}
+table{width:100%;border-collapse:collapse;font-size:14px;background:rgba(255,255,255,.05);}
+th,td{text-align:left;padding:10px;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top;}
+th{color:#FFD700;font-size:12.5px;}
+td small{display:block;opacity:.6;}
+td.rem{width:34%;line-height:1.5;overflow-wrap:anywhere;}
+@media (max-width:720px){
+  thead{display:none;}
+  table,tbody,tr,td{display:block;width:100%;}
+  tr{padding:8px 0;border-bottom:2px solid rgba(255,215,0,.35);}
+  td{border:0;padding:4px 12px;}
+  td[data-l]::before{content:attr(data-l) ": ";color:#FFD700;font-weight:600;}
+  td.rem{width:100%;}
+}
 </style>
 </head>
 <body>
@@ -124,7 +146,7 @@ footer a{color:#9fd8ff;text-decoration:none;}
 <div class="page-hero">
   <div class="badge">Panel Scores</div>
   <h1>Judges'<br><span>Ratings</span></h1>
-  <p class="sub">Scores awarded by our panel of broadcast professionals, out of 100.</p>
+  <p class="sub">Votes, judges’ scores out of 70 and judges’ remarks for every nominee.</p>
 </div>
 <div class="wrap">
 <div id="judgesContainer"><div class="loading">Loading ratings…</div></div>
@@ -154,48 +176,72 @@ footer a{color:#9fd8ff;text-decoration:none;}
   'Best Weather Presenter','Best Weather Reporter','Best Weather Producer'
 ];
   const container = document.getElementById('judgesContainer');
+  const CLOSES = Date.UTC(2026,11,31,23,59,59);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const clean = s => String(s || '').replace(/\s+/g,' ').trim();
+  const scored = n => n.judgeScore != null && n.judgeScore > 0;
+  const fmt = v => v == null ? 'Hidden' : Number(v).toLocaleString('en-GB');
+  /* Same formula as the Apps Script: 50% judges, 50% votes */
+  const total = (n, top) => 0.5 * Math.min(100, n.judgeScore / 70 * 100) + 0.5 * (top > 0 ? n.votes / top * 100 : 0);
+
+  function rank(list, byVotes){
+    const cmp = (a,b) => (b.t ?? -1) - (a.t ?? -1) || (b.judgeScore || 0) - (a.judgeScore || 0) || (byVotes ? (b.votes || 0) - (a.votes || 0) : 0);
+    list.sort(cmp);
+    list.forEach((n,i) => n.pos = n.t == null ? null : (i && cmp(list[i-1], n) === 0 ? list[i-1].pos : i + 1));
+    return list;
+  }
+
+  function build(all){
+    const showVotes = all.every(n => n.votes != null);
+    const winners = [];
+    let tables = '', sum = 0, unscored = 0;
+    CATEGORIES.forEach(cat => {
+      const list = all.filter(n => clean(n.category) === cat).map(n => ({...n}));
+      if (!list.length) return;
+      const top = Math.max(200, ...list.map(n => n.votes || 0));
+      list.forEach(n => { n.t = showVotes && scored(n) ? total(n, top) : null; if (!scored(n)) unscored++; });
+      rank(list, true);
+      list.filter(n => n.pos === 1).slice(0,1).forEach(n => winners.push({...n}));
+      const catVotes = list.reduce((s,n) => s + (n.votes || 0), 0);
+      sum += catVotes;
+      tables += `<div class="cat-section"><h3>${esc(cat)}${showVotes ? ` (${fmt(catVotes)} votes)` : ''}</h3>
+        <table><thead><tr><th>Position</th><th>Nominee</th><th>Votes</th><th>Judges /70</th><th>Total /100</th><th>Judges’ remarks</th></tr></thead><tbody>` +
+        list.map(n => `<tr><td data-l="Position">${n.pos ?? '–'}</td>
+          <td><strong>${esc(n.name)}</strong><small>${esc(n.school)}</small></td>
+          <td data-l="Votes">${fmt(n.votes)}</td>
+          <td data-l="Judges /70">${scored(n) ? n.judgeScore : 'Not yet scored'}</td>
+          <td data-l="Total /100">${n.t == null ? '–' : n.t.toFixed(2)}</td>
+          <td class="rem" data-l="Remarks">${esc(n.judgeRemarks) || '–'}</td></tr>`).join('') +
+        '</tbody></table></div>';
+    });
+    if (!tables) return '<div class="empty">No approved nominees yet.</div>';
+
+    const published = all.some(scored);
+    let head = '';
+    if (!published) head = '<p class="note">The judges’ ratings have not been published yet.</p>';
+    else if (!showVotes) head = '<p class="note">Votes are hidden for now, so totals and winners are not shown.</p>';
+    else {
+      /* Overall: category winners only, votes compared with the highest-voted winner */
+      const best = Math.max(...winners.map(n => n.votes));
+      winners.forEach(n => n.t = total(n, best));
+      rank(winners, false);
+      const titles = ['Overall Best','First Runner-up','Second Runner-up'];
+      const provisional = Date.now() <= CLOSES || unscored > 0;
+      head = (provisional ? '<p class="note">Provisional: positions can change until voting closes and all nominees are scored.</p>' : '') +
+        '<ol class="podium">' + winners.filter(n => n.pos <= 3).map(n => `<li>
+          <div><b>${titles[n.pos-1]}${winners.filter(w => w.pos === n.pos).length > 1 ? ' (tie, judges decide)' : ''}</b><br>${esc(n.name)}
+          <small>${esc(n.category)}, ${esc(n.school)}</small></div>
+          <div><b>${n.t.toFixed(2)}</b><small>${fmt(n.votes)} votes</small></div></li>`).join('') + '</ol>';
+    }
+    return (showVotes ? `<p class="grand">Total votes <b>${fmt(sum)}</b></p>` : '') + head + tables;
+  }
 
   async function load(quiet){
-    if (API_URL.includes('PASTE_YOUR')) {
-      container.innerHTML = '<div class="empty">Backend URL not configured yet.</div>';
-      return;
-    }
     try {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'getRecords' })
-      });
+      const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'getRecords'})});
       const data = await res.json();
-      const all = data.nominees || [];
-      container.innerHTML = '';
-      let any = false;
-      CATEGORIES.forEach(cat => {
-        const list = all.filter(n => n.category === cat).sort((a,b) => (b.judgeScore ?? -1) - (a.judgeScore ?? -1));
-        if (list.length === 0) return;
-        any = true;
-        const section = document.createElement('div');
-        section.className = 'cat-section';
-        const rows = list.map(n => {
-          const photo = n.photoUrl ? `<img src="${n.photoUrl}" alt="${n.name}" onerror="this.outerHTML='<div class=&quot;ph&quot;>${(n.name||'?').charAt(0).toUpperCase()}</div>'">` : `<div class="ph">${(n.name||'?').charAt(0).toUpperCase()}</div>`;
-          const scoreHtml = (n.judgeScore === null || n.judgeScore === undefined)
-            ? `<div class="jr-score pending">Not yet scored</div>`
-            : `<div class="jr-score">${n.judgeScore}<span style="font-size:11px;opacity:.5;">/70</span></div>`;
-          return `
-            <div class="judge-row">
-              ${photo}
-              <div class="jr-info">
-                <div class="jr-name">${n.name}</div>
-                <div class="jr-school">${n.school || ''}</div>
-              </div>
-              ${scoreHtml}
-            </div>
-          `;
-        }).join('');
-        section.innerHTML = `<h3>${cat}</h3>${rows}`;
-        container.appendChild(section);
-      });
-      if (!any) container.innerHTML = '<div class="empty">No approved nominees yet.</div>';
+      if (data.status !== 'ok') throw new Error(data.message);
+      container.innerHTML = build(data.nominees || []);
     } catch (err) {
       if (!quiet) container.innerHTML = '<div class="empty">Could not load ratings. Please refresh.</div>';
     }
