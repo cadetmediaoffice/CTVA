@@ -42,6 +42,9 @@ a{color:inherit;}
 .nav-links a.nav-register{background:linear-gradient(45deg,#FFD700,#e6a800);color:#0f3460;font-weight:800;}
 .nav-links a.nav-register:hover{opacity:.9;background:linear-gradient(45deg,#FFD700,#e6a800);}
 
+.nav-links a.nav-score,.nav-links a.nav-score:hover{background:#FFD700;color:#0f3460;font-weight:800;animation:scBlink 1.2s ease-in-out infinite}
+@keyframes scBlink{50%{opacity:.5;box-shadow:0 0 12px 3px rgba(255,215,0,.8)}}
+@media(prefers-reduced-motion:reduce){.nav-links a.nav-score{animation:none}}
 .wrap{max-width:1000px;margin:0 auto;padding:24px 20px 70px;}
 
 .card{
@@ -195,6 +198,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
 <a class="" href="ctva-archive.html">Archive</a>
 <a class="" href="ctva-vote-online.html">Voting Centre</a>
 <a class="" href="ctva-contact.html">Contact Us</a>
+<a class="nav-score" href="ctva-score-checker.html">Score Checker</a>
 <a class="nav-register" href="https://cadetmediaoffice.github.io/TV-Personality-Awards/tv_awards_register.html" target="_blank" rel="noopener">Register</a>
 
     </div>
@@ -202,6 +206,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
 </nav>
 
 <div class="wrap">
+
 
   <!-- ═════════ VOTING RESULTS ═════════ -->
   <div class="vr-panel">
@@ -231,7 +236,7 @@ table.vr-table{width:100%;border-collapse:collapse;font-size:14px;color:#222;min
      <b>Overall ranking:</b> category winners only, 50% judges’ score + 50% votes compared with the highest-voted category winner. A tie goes to the higher judges’ score, then to the judges’ decision. Judges’ Choice is selected separately by the judging panel.</div>
   </div>
 
-  <!-- ═════════ CHECK MY RESULT ═════════ -->
+<!-- ═════════ CHECK MY RESULT ═════════ -->
   <div class="card">
     <h2>Check My Votes</h2>
     <p>Type the nominee's <b>full name</b>, <b>voting code</b> (e.g. <code>CTPA12</code>) or reference code (e.g. <code>CTVA-2026-AR-400087</code>) to see their votes.</p>

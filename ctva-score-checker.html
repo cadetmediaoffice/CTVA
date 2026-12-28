@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CTV Score Checker</title>
+<meta name="claude:search" content="A score calculator for CTVA awards. Enter public votes, the highest votes and the judges’ mark to see each step of the working, then add nominees to a ranked results table. Gold and purple design with an animated 3D stage background.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;600;700;800&display=swap">
+<style>
+:root{--card:rgba(255,255,255,.07);--ink:#fff;--muted:#b8c0d8;--line:rgba(255,255,255,.14);--brand:#FFD700;--gold:#e6a800;--ok:#7ce8ae;--err:#ffa0aa;--soft:rgba(255,215,0,.1);--field:rgba(0,0,0,.3);color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460) fixed #16213e;font:16px/1.5 "Barlow",system-ui,sans-serif}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+header{text-align:center;padding:38px 16px 12px}
+h1{margin:0;font:800 clamp(2.1rem,8vw,3.8rem)/1.1 "Barlow Condensed",system-ui,sans-serif;color:var(--brand);text-shadow:0 12px 24px rgba(0,0,0,.35)}
+header p{margin:10px 0 0;color:var(--muted)}
+main{max-width:1040px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#modeNote{text-align:center}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:999px;border:1px solid var(--line);padding:11px 20px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.25)}
+button:active{transform:translateY(3px);box-shadow:none}
+button.on,button.primary{background:linear-gradient(#FFD700,var(--gold));color:#0f3460}
+:focus-visible{outline:3px solid #6cc8ff;outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:start}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 22px 44px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14)}
+h2{font:800 1.25rem "Barlow Condensed",system-ui,sans-serif;margin:0 0 12px}
+label{display:block;font-weight:700;margin-top:12px}
+label small{display:block;font-weight:400;color:var(--muted)}
+input{font:inherit;width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:4px;background:var(--field);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.error{color:var(--err);font-weight:700}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li b{width:32px;height:32px;border-radius:50%;background:var(--line);display:grid;place-items:center}
+li.done b{background:radial-gradient(circle at 35% 30%,#fff0b8,var(--gold) 60%,#8a5a0e);color:#0f3460}
+.what{font-weight:700}.work{color:var(--muted);min-height:1.5em}
+.ans{font-size:1.25rem;font-weight:800;text-align:right;min-width:3.5em}
+.final{margin-top:16px;background:var(--soft);border:2px solid var(--gold);border-radius:16px;padding:16px;text-align:center}
+.final strong{display:block;font:800 3.4rem/1.2 "Barlow Condensed",system-ui,sans-serif;color:var(--brand)}
+.check p{font-weight:700}.ok{color:var(--ok)}.bad{color:var(--err)}
+.results{margin-top:20px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+tr.win{background:var(--soft);font-weight:700}
+.note{color:var(--muted);font-size:.92rem}
+td button{padding:2px 9px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<header><h1>CTVA Score Checker</h1><p>Enter your numbers and follow each step of the working.</p></header>
+<main>
+<div class="tabs">
+<button type="button" id="tabCat">Best in Category</button>
+<button type="button" id="tabAll">Overall Best and runners-up</button>
+</div>
+<p class="note" id="modeNote"></p>
+<div class="grid">
+<form class="card" id="form" novalidate>
+<h2>Your details</h2>
+<label>Nominee name <small>Only needed for the results table</small><input id="name" autocomplete="off"></label>
+<label>Your public votes<input id="votes" type="number" min="0" inputmode="numeric"></label>
+<label><span id="highLabel"></span><small id="highHint"></small><input id="high" type="number" min="0" inputmode="numeric"></label>
+<label>Your judges’ mark <small>Out of 70</small><input id="judge" type="number" min="0" max="70" step="any" inputmode="decimal"></label>
+<p class="error" id="error" role="alert" hidden></p>
+<div class="row"><button type="submit" class="primary">Work out my score</button><button type="button" id="clear">Clear</button></div>
+</form>
+<section class="card" aria-live="polite">
+<h2>The working, step by step</h2>
+<ol id="steps"></ol>
+<div class="final" id="final" hidden><span id="finalLabel"></span><strong id="finalScore"></strong><span>out of 100</span></div>
+<div id="after" hidden>
+<div class="check"><label>Did you work it out by hand? <small>Type your answer to compare</small><input id="mine" type="number" step="any" inputmode="decimal"></label><p id="verdict" role="status"></p></div>
+<div class="row"><button type="button" id="add">Add to results table</button></div>
+</div>
+</section>
+</div>
+<section class="card results" id="results" hidden>
+<h2 id="resultsTitle"></h2>
+<p class="note" id="resultsNote"></p>
+<div class="scroll"><table>
+<thead><tr><th>Position</th><th>Nominee</th><th>Votes</th><th>Judges’ mark</th><th>Vote score</th><th>Judges’ score</th><th>Score</th><th></th></tr></thead>
+<tbody id="tbody"></tbody>
+</table></div>
+</section>
+<p class="note">This checker follows the CTVA scoring manual: 50% public vote and 50% judges’ score. Vote figures can change until voting closes, so use the latest ones. Judges’ Choice is decided by the judges and is not calculated here.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(2);
+let mode='cat',current=null,timers=[];
+const lists={cat:[],all:[]};
+function score(votes,judge,high){const c=r2(votes/high*100),e=r2(judge/70*100),f=r2(c+e);return{c,e,f,g:r2(f/2)}}
+const STEPS=[['A','Your votes'],['B',''],['C','Vote score: A ÷ B × 100'],['D','Your judges’ mark'],['E','Judges’ score: D ÷ 70 × 100'],['F','Add the two scores: C + E'],['G','Divide by 2: F ÷ 2']];
+STEPS.forEach(([k,t])=>{const li=document.createElement('li');li.id='s'+k;li.innerHTML=`<b>${k}</b><div><div class="what">${t}</div><div class="work"></div></div><div class="ans"></div>`;$('steps').appendChild(li)});
+function fill(k,work,ans){const li=$('s'+k);li.classList.add('done');li.querySelector('.work').textContent=work;li.querySelector('.ans').textContent=ans}
+function reset(){
+timers.forEach(clearTimeout);timers=[];current=null;
+STEPS.forEach(([k])=>{const li=$('s'+k);li.classList.remove('done');li.querySelector('.work').textContent='';li.querySelector('.ans').textContent=''});
+$('final').hidden=$('after').hidden=$('error').hidden=true;$('mine').value='';$('verdict').textContent='';
+}
+function setMode(m){
+mode=m;const cat=m==='cat';
+$('tabCat').classList.toggle('on',cat);$('tabAll').classList.toggle('on',!cat);
+$('tabCat').setAttribute('aria-pressed',cat);$('tabAll').setAttribute('aria-pressed',!cat);
+$('modeNote').textContent=cat?'You are compared only with nominees in your own category.':'Only category winners take part. The 200 rule does not apply.';
+$('highLabel').textContent=cat?'Highest votes in your category':'Highest votes among all category winners';
+$('highHint').textContent=cat?'If it is below 200, the checker uses 200':'Use the real figure, even if it is below 200';
+$('sB').querySelector('.what').textContent=cat?'Highest votes in category (at least 200)':'Highest votes among category winners';
+reset();draw();
+}
+function fail(msg){$('error').textContent=msg;$('error').hidden=false}
+$('form').addEventListener('submit',ev=>{
+ev.preventDefault();reset();
+const raw=['votes','high','judge'].map(id=>$(id).value.trim());
+if(raw.includes(''))return fail('Enter your votes, the highest votes and your judges’ mark.');
+const[votes,high,judge]=raw.map(Number);
+if(!Number.isInteger(votes)||!Number.isInteger(high)||votes<0||high<0)return fail('Votes must be whole numbers, 0 or more.');
+if(!(judge>=0&&judge<=70))return fail('The judges’ mark must be between 0 and 70.');
+if(votes>high)return fail('Your votes cannot be more than the highest votes. Check both numbers.');
+if(mode==='all'&&high===0)return fail('The highest votes must be more than 0.');
+const used=mode==='cat'?Math.max(high,200):high,s=score(votes,judge,used);
+const run=[
+()=>fill('A','From the vote figures',votes),
+()=>fill('B',used!==high?`${high} is below 200, so use 200`:'The figure you compare with',used),
+()=>fill('C',`${votes} ÷ ${used} × 100`,fmt(s.c)),
+()=>fill('D','Out of 70',judge),
+()=>fill('E',`${judge} ÷ 70 × 100`,fmt(s.e)),
+()=>fill('F',`${fmt(s.c)} + ${fmt(s.e)}`,fmt(s.f)),
+()=>{fill('G',`${fmt(s.f)} ÷ 2`,fmt(s.g));current={votes,judge,high,g:s.g};$('finalLabel').textContent=mode==='cat'?'Your category score':'Your overall score';$('finalScore').textContent=fmt(s.g);$('final').hidden=$('after').hidden=false}
+];
+const gap=matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
+run.forEach((fn,i)=>timers.push(setTimeout(fn,i*gap)));
+if(matchMedia('(max-width:720px)').matches)$('steps').scrollIntoView({behavior:'smooth'});
+});
+['votes','high','judge'].forEach(id=>$(id).addEventListener('input',reset));
+$('mine').addEventListener('input',()=>{
+const v=$('mine').value,p=$('verdict');
+if(v===''||!current){p.textContent='';return}
+const same=Math.abs(Number(v)-current.g)<0.005;
+p.className=same?'ok':'bad';p.textContent=same?'Your answer matches.':'Not the same yet. Compare your working with each step above.';
+});
+$('add').addEventListener('click',()=>{
+if(!current)return;
+const name=$('name').value.trim()||`Nominee ${lists[mode].length+1}`;
+const row={name,votes:current.votes,judge:current.judge,high:current.high};
+const i=lists[mode].findIndex(r=>r.name.toLowerCase()===name.toLowerCase());
+if(i>=0)lists[mode][i]=row;else lists[mode].push(row);
+draw();$('results').scrollIntoView({behavior:'smooth'});
+});
+$('clear').addEventListener('click',()=>{$('form').reset();reset();$('name').focus()});
+$('tabCat').addEventListener('click',()=>setMode('cat'));
+$('tabAll').addEventListener('click',()=>setMode('all'));
+function draw(){
+const list=lists[mode],cat=mode==='cat';
+$('results').hidden=!list.length;if(!list.length)return;
+const used=Math.max(cat?200:0,...list.map(r=>r.high));
+const rows=list.map(r=>({...r,...score(r.votes,r.judge,used)}));
+const cmp=(a,b)=>b.g-a.g||b.judge-a.judge||(cat?b.votes-a.votes:0);
+rows.sort(cmp);
+$('resultsTitle').textContent=cat?'Category results table':'Overall results table';
+$('resultsNote').textContent=`Everyone here is compared with ${used} votes. `+(cat?'Add nominees from one category only.':'Add category winners only.');
+const tb=$('tbody');tb.textContent='';let pos=0;
+rows.forEach((r,i)=>{
+if(i===0||cmp(rows[i-1],r)!==0)pos=i+1;
+const tied=rows.filter(o=>cmp(o,r)===0).length>1;
+const titles=cat?['Best in Category']:['Overall Best','First Runner-up','Second Runner-up'];
+const label=tied?`${pos} (tie: judges decide)`:(titles[pos-1]||String(pos));
+const tr=document.createElement('tr');if(pos===1)tr.className='win';
+[label,r.name,r.votes,r.judge,fmt(r.c),fmt(r.e),fmt(r.g)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
+const del=document.createElement('button');del.type='button';del.textContent='✕';del.setAttribute('aria-label','Remove '+r.name);
+del.onclick=()=>{list.splice(list.findIndex(o=>o.name===r.name),1);draw()};
+const td=document.createElement('td');td.appendChild(del);tr.appendChild(td);tb.appendChild(tr);
+});
+}
+setMode('cat');
+
+// 3D background: a moving stage floor and turning gold gems
+(()=>{
+const c=$('bg'),x=c.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let w,h;
+const size=()=>{const d=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0)};
+const V=[[1,0,0],[-1,0,0],[0,1.5,0],[0,-1.5,0],[0,0,1],[0,0,-1]];
+const F=[[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,4,3],[4,1,3],[1,5,3],[5,0,3]];
+const gems=Array.from({length:14},(_,i)=>({px:(i%2?1:-1)*(.24+Math.random()*.24),py:Math.random(),z:.5+Math.random(),a:Math.random()*6}));
+function paint(t){
+x.clearRect(0,0,w,h);
+const hz=h*.62;x.strokeStyle='rgba(255,215,0,.22)';x.beginPath();
+for(let i=-14;i<=14;i++){x.moveTo(w/2+i*14,hz);x.lineTo(w/2+i*w*.16,h)}
+for(let i=0;i<12;i++){const p=((i+t/1800)%12)/12,y=hz+(h-hz)*p*p;x.moveTo(0,y);x.lineTo(w,y)}
+x.stroke();
+gems.forEach(g=>{
+const r=Math.min(w,h)*.032/g.z,a=g.a+t/1600,cx=w/2+g.px*w,cy=((g.py-t/60000/g.z)%1+1)%1*h;
+const P=V.map(([X,Y,Z])=>{const rx=X*Math.cos(a)-Z*Math.sin(a),rz=X*Math.sin(a)+Z*Math.cos(a),k=4/(4+rz);return[cx+rx*r*k,cy+(Y-rz*.3)*r*k,rz]});
+F.map((f,n)=>({f,n,z:f.reduce((s,i)=>s+P[i][2],0)})).sort((m,o)=>o.z-m.z).forEach(({f,n})=>{
+x.beginPath();f.forEach(i=>x.lineTo(P[i][0],P[i][1]));x.closePath();
+x.fillStyle=`hsla(${40+n*2},85%,${34+n%4*13}%,.75)`;x.fill();
+});
+});
+if(!still)requestAnimationFrame(paint);
+}
+size();addEventListener('resize',()=>{size();if(still)paint(0)});
+if(still)paint(0);else requestAnimationFrame(paint);
+})();
+</script>
+</body>
+</html>
