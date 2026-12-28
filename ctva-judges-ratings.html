@@ -104,11 +104,26 @@ footer a{color:#9fd8ff;text-decoration:none;}
 .note{text-align:center;font-size:13.5px;opacity:.8;margin:0 0 18px;}
 .grand{text-align:center;font-size:16px;margin-bottom:14px;}
 .grand b{color:#FFD700;font-size:24px;}
-.podium{list-style:none;margin-bottom:34px;}
-.podium li{display:flex;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid rgba(255,215,0,.3);border-radius:12px;margin-bottom:8px;}
-.podium li:first-child{background:rgba(255,215,0,.14);border-color:#FFD700;}
-.podium b{color:#FFD700;}
-.podium small{display:block;opacity:.7;}
+.podium{list-style:none;display:flex;justify-content:center;align-items:flex-end;gap:14px;margin:8px 0 14px;}
+.podium li{flex:1;max-width:300px;text-align:center;padding:18px 14px;border-radius:18px;color:#16213e;}
+.podium .p1{order:2;background:linear-gradient(160deg,#fff3a6,#ffd700 55%,#d99a00);padding-top:30px;padding-bottom:30px;box-shadow:0 0 34px rgba(255,215,0,.45);}
+.podium .p2{order:1;background:linear-gradient(160deg,#fff,#cfd8e6 55%,#98a7bd);}
+.podium .p3{order:3;background:linear-gradient(160deg,#ffd9b3,#e39a5b 55%,#b96a32);}
+.podium .title{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:23px;margin-bottom:10px;}
+.face{width:110px;height:110px;border-radius:50%;margin:0 auto 10px;border:4px solid #fff;overflow:hidden;background:#16213e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:36px;flex-shrink:0;}
+.p1 .face{width:150px;height:150px;}
+.face img{width:100%;height:100%;object-fit:cover;object-position:top;}
+.podium .nm{font-weight:700;font-size:17px;}
+.podium small{display:block;font-size:12.5px;}
+.podium .pct{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:42px;margin-top:8px;}
+.who{display:flex;gap:10px;align-items:center;}
+.who .face{width:48px;height:48px;border-width:2px;margin:0;font-size:18px;}
+.explain{text-align:center;font-size:13px;opacity:.8;margin-bottom:30px;}
+@media (max-width:720px){
+  .podium{flex-direction:column;align-items:center;}
+  .podium li{width:100%;max-width:340px;}
+  .podium .p1,.podium .p2,.podium .p3{order:0;}
+}
 table{width:100%;border-collapse:collapse;font-size:14px;background:rgba(255,255,255,.05);}
 th,td{text-align:left;padding:10px;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top;}
 th{color:#FFD700;font-size:12.5px;}
@@ -184,6 +199,9 @@ td.rem{width:34%;line-height:1.5;overflow-wrap:anywhere;}
   /* Same formula as the Apps Script: 50% judges, 50% votes */
   const total = (n, top) => 0.5 * Math.min(100, n.judgeScore / 70 * 100) + 0.5 * (top > 0 ? n.votes / top * 100 : 0);
 
+  /* Photo with the first letter behind it, shown if the picture cannot load */
+  const face = n => `<div class="face">${n.photoUrl ? `<img src="${esc(n.photoUrl)}" alt="${esc(n.name)}" data-i="${esc(String(n.name||'?').charAt(0).toUpperCase())}" onerror="this.parentNode.textContent=this.dataset.i">` : esc(String(n.name||'?').charAt(0).toUpperCase())}</div>`;
+
   function rank(list, byVotes){
     const cmp = (a,b) => (b.t ?? -1) - (a.t ?? -1) || (b.judgeScore || 0) - (a.judgeScore || 0) || (byVotes ? (b.votes || 0) - (a.votes || 0) : 0);
     list.sort(cmp);
@@ -205,12 +223,12 @@ td.rem{width:34%;line-height:1.5;overflow-wrap:anywhere;}
       const catVotes = list.reduce((s,n) => s + (n.votes || 0), 0);
       sum += catVotes;
       tables += `<div class="cat-section"><h3>${esc(cat)}${showVotes ? ` (${fmt(catVotes)} votes)` : ''}</h3>
-        <table><thead><tr><th>Position</th><th>Nominee</th><th>Votes</th><th>Judges /70</th><th>Total /100</th><th>Judges’ remarks</th></tr></thead><tbody>` +
+        <table><thead><tr><th>Position</th><th>Nominee</th><th>Votes</th><th>Judges /70</th><th>Total score</th><th>Judges’ remarks</th></tr></thead><tbody>` +
         list.map(n => `<tr><td data-l="Position">${n.pos ?? '–'}</td>
-          <td><strong>${esc(n.name)}</strong><small>${esc(n.school)}</small></td>
+          <td><div class="who">${face(n)}<div><strong>${esc(n.name)}</strong><small>${esc(n.school)}</small></div></div></td>
           <td data-l="Votes">${fmt(n.votes)}</td>
           <td data-l="Judges /70">${scored(n) ? n.judgeScore : 'Not yet scored'}</td>
-          <td data-l="Total /100">${n.t == null ? '–' : n.t.toFixed(2)}</td>
+          <td data-l="Total score">${n.t == null ? '–' : n.t.toFixed(2) + '%'}</td>
           <td class="rem" data-l="Remarks">${esc(n.judgeRemarks) || '–'}</td></tr>`).join('') +
         '</tbody></table></div>';
     });
@@ -228,10 +246,11 @@ td.rem{width:34%;line-height:1.5;overflow-wrap:anywhere;}
       const titles = ['Overall Best','First Runner-up','Second Runner-up'];
       const provisional = Date.now() <= CLOSES || unscored > 0;
       head = (provisional ? '<p class="note">Provisional: positions can change until voting closes and all nominees are scored.</p>' : '') +
-        '<ol class="podium">' + winners.filter(n => n.pos <= 3).map(n => `<li>
-          <div><b>${titles[n.pos-1]}${winners.filter(w => w.pos === n.pos).length > 1 ? ' (tie, judges decide)' : ''}</b><br>${esc(n.name)}
-          <small>${esc(n.category)}, ${esc(n.school)}</small></div>
-          <div><b>${n.t.toFixed(2)}</b><small>${fmt(n.votes)} votes</small></div></li>`).join('') + '</ol>';
+        '<ol class="podium">' + winners.filter(n => n.pos <= 3).map(n => `<li class="p${n.pos}">
+          <div class="title">${titles[n.pos-1]}${winners.filter(w => w.pos === n.pos).length > 1 ? ' (tie, judges decide)' : ''}</div>
+          ${face(n)}<div class="nm">${esc(n.name)}</div><small>${esc(n.category)}</small><small>${esc(n.school)}</small>
+          <div class="pct">${n.t.toFixed(2)}%</div><small>${fmt(n.votes)} votes, judges ${n.judgeScore}/70</small></li>`).join('') + '</ol>' +
+        '<p class="explain">The percentage is the total score: half from the judges’ marks and half from votes, compared with the highest-voted category winner. It is not a share of all votes.</p>';
     }
     return (showVotes ? `<p class="grand">Total votes <b>${fmt(sum)}</b></p>` : '') + head + tables;
   }
